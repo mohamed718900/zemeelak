@@ -19,7 +19,7 @@ type Thread = {
 const FILTERS: ("all" | Status)[] = ["all", "waiting_human", "active_ai", "active_human", "resolved"];
 const TONE: Record<Status, string> = { waiting_human: "bg-warn-soft text-warn", active_ai: "bg-accent-soft text-accent-text", active_human: "bg-soft text-ink", resolved: "bg-good-soft text-good" };
 
-export function Inbox({ d, locale, userId, canAssign, canReply }: { d: Dict["inbox"]; locale: string; userId: string; canAssign: boolean; canReply: boolean }) {
+export function Inbox({ d, locale, userId, canAssign, canReply, deliveryFailed }: { d: Dict["inbox"]; locale: string; userId: string; canAssign: boolean; canReply: boolean; deliveryFailed: string }) {
   const [items, setItems] = useState<Item[] | null>(null);
   const [listError, setListError] = useState(false);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
@@ -30,7 +30,7 @@ export function Inbox({ d, locale, userId, canAssign, canReply }: { d: Dict["inb
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
-  const fmt = useMemo(() => new Intl.DateTimeFormat(locale === "ar" ? "ar-SA" : "en-GB", { hour: "2-digit", minute: "2-digit" }), [locale]);
+  const fmt = useMemo(() => new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { hour: "2-digit", minute: "2-digit" }), [locale]);
 
   const loadList = useCallback(async () => {
     try {
@@ -71,8 +71,15 @@ export function Inbox({ d, locale, userId, canAssign, canReply }: { d: Dict["inb
 
   const send = async () => {
     if (!sel || !draft.trim()) return;
-    const ok = await act(() => fetch(`/api/conversations/${sel}/messages`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: draft }) }));
-    if (ok) setDraft("");
+    setBusy(true); setErr(null);
+    try {
+      const r = await fetch(`/api/conversations/${sel}/messages`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: draft }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setErr(j.error ?? d.sendError); return; }
+      setDraft("");
+      if (j.delivery && !j.delivery.ok) setErr(`${deliveryFailed} ${j.delivery.error}`);
+      await loadThread(sel); await loadList();
+    } catch { setErr(d.sendError); } finally { setBusy(false); }
   };
   const patch = (body: object) => sel && act(() => fetch(`/api/conversations/${sel}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
 
@@ -117,7 +124,7 @@ export function Inbox({ d, locale, userId, canAssign, canReply }: { d: Dict["inb
         {!sel ? <p className="m-auto p-8 text-sm text-muted">{d.pick}</p> : !thread ? <div className="m-auto h-6 w-6 animate-spin rounded-full border-2 border-line border-t-primary" /> : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
-              <div className="flex flex-col"><span className="text-lg font-semibold">{nameOf({ customer: thread.customer, ref: c!.ref })}</span><span className="text-xs text-muted">{d.ref} {c!.ref} · {c!.channel}</span></div>
+              <div className="flex flex-col"><span className="text-lg font-semibold">{nameOf({ customer: thread.customer, ref: c!.ref })}</span><span className="text-xs text-muted">{d.ref} {c!.ref} · {c!.channel === "whatsapp" ? "WhatsApp" : c!.channel === "web" ? (locale === "ar" ? "دردشة الموقع" : "Website chat") : c!.channel}</span></div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`badge ${TONE[c!.status]}`}>{label(c!.status)}</span>
                 {canAssign && (

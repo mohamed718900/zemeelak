@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import type { Repo } from "./repo";
-import type { ActivityEntry, Conversation, CsSettings, Customer, KnowledgeChunk, Member, Message, Organization } from "./types";
+import type { ActivityEntry, AuditEntry, Conversation, CsSettings, Customer, Integration, IntegrationChannel, KnowledgeChunk, KnowledgeDocument, Member, Message, Organization } from "./types";
 import { lexicalScore } from "../cs/text";
 import { seedDemo } from "./seed";
 
@@ -18,9 +18,21 @@ export class MemoryRepo implements Repo {
   messages: Message[] = [];
   chunks: KnowledgeChunk[] = [];
   activity: ActivityEntry[] = [];
+  documents: KnowledgeDocument[] = [];
+  integrations: Integration[] = [];
+  audits: (AuditEntry & { orgId: string; createdAt: string })[] = [];
 
   constructor(seed = true) {
     if (seed) seedDemo(this);
+    for (const o of this.orgs) this.ensureIntegrations(o.id);
+  }
+
+  private ensureIntegrations(orgId: string) {
+    const t = new Date().toISOString();
+    for (const channel of ["web", "whatsapp", "instagram", "email"] as IntegrationChannel[]) {
+      if (!this.integrations.some((i) => i.orgId === orgId && i.channel === channel))
+        this.integrations.push({ orgId, channel, status: channel === "web" ? "live" : "not_connected", externalId: null, config: {}, secret: null, lastError: null, updatedAt: t });
+    }
   }
 
   private now() { return new Date().toISOString(); }
@@ -103,8 +115,9 @@ export class MemoryRepo implements Repo {
   }
 
   async searchKnowledge(orgId: string, query: string, limit: number) {
+    const usable = new Set(this.documents.filter((d) => d.orgId === orgId && d.approved && d.status === "ready").map((d) => d.id));
     return this.chunks
-      .filter((c) => c.orgId === orgId)
+      .filter((c) => c.orgId === orgId && usable.has(c.documentId))
       .map((chunk) => ({ chunk, score: lexicalScore(query, chunk.documentTitle + " " + chunk.content) }))
       .filter((r) => r.score > 0)
       .sort((a, b) => b.score - a.score)
@@ -112,14 +125,58 @@ export class MemoryRepo implements Repo {
   }
 
   async listIntegrations(orgId: string) {
-    if (!this.orgs.some((o) => o.id === orgId)) return [];
-    // Demo mode never claims an external channel is connected.
-    return [
-      { channel: "web", status: "live" as const },
-      { channel: "whatsapp", status: "not_connected" as const },
-      { channel: "instagram", status: "not_connected" as const },
-      { channel: "email", status: "not_connected" as const },
-    ];
+    return this.integrations.filter((i) => i.orgId === orgId);
+  }
+  async getIntegration(orgId: string, channel: IntegrationChannel) {
+    return this.integrations.find((i) => i.orgId === orgId && i.channel === channel) ?? null;
+  }
+  async upsertIntegration(orgId: string, channel: IntegrationChannel, patch: Partial<Omit<Integration, "orgId" | "channel" | "updatedAt">>) {
+    this.ensureIntegrations(orgId);
+    const i = this.integrations.find((x) => x.orgId === orgId && x.channel === channel)!;
+    Object.assign(i, patch, { updatedAt: this.now() });
+    return i;
+  }
+  async findIntegrationByExternalId(channel: IntegrationChannel, externalId: string) {
+    return this.integrations.find((i) => i.channel === channel && i.externalId === externalId) ?? null;
+  }
+  async audit(orgId: string, entry: AuditEntry) {
+    this.audits.push({ ...entry, orgId, createdAt: this.now() });
+  }
+
+  async listDocuments(orgId: string) {
+    return this.documents.filter((d) => d.orgId === orgId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+  async getDocument(orgId: string, id: string) {
+    return this.documents.find((d) => d.orgId === orgId && d.id === id) ?? null;
+  }
+  async createDocument(orgId: string, data: { title: string; mimeType: string; sizeBytes: number; uploadedBy: string }) {
+    const d: KnowledgeDocument = { id: randomUUID(), orgId, title: data.title, mimeType: data.mimeType, status: "processing", approved: false, sizeBytes: data.sizeBytes, chunkCount: 0, error: null, createdAt: this.now() };
+    this.documents.push(d);
+    return d;
+  }
+  async storeOriginal() {
+    // Demo mode keeps only the extracted text.
+  }
+  async addChunks(orgId: string, documentId: string, chunks: string[]) {
+    const d = await this.getDocument(orgId, documentId);
+    if (!d) throw new Error("Document not found");
+    chunks.forEach((content, i) => this.chunks.push({ id: `${documentId}-${i}`, orgId, documentId, documentTitle: d.title, content }));
+  }
+  async updateDocument(orgId: string, id: string, patch: Partial<Pick<KnowledgeDocument, "status" | "approved" | "chunkCount" | "error">>) {
+    const d = await this.getDocument(orgId, id);
+    if (!d) throw new Error("Document not found");
+    Object.assign(d, patch);
+    return d;
+  }
+  async deleteDocument(orgId: string, id: string) {
+    this.documents = this.documents.filter((d) => !(d.orgId === orgId && d.id === id));
+    this.chunks = this.chunks.filter((c) => !(c.orgId === orgId && c.documentId === id));
+  }
+
+  async updateCsSettings(orgId: string, next: Omit<CsSettings, "orgId">) {
+    const s = await this.getCsSettings(orgId);
+    Object.assign(s, next);
+    return s;
   }
 
   async logActivity(orgId: string, entry: Omit<ActivityEntry, "id" | "orgId" | "createdAt">) {

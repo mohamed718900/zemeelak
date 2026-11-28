@@ -3,6 +3,8 @@ import { DEFAULT_ROLE_PERMISSIONS, type Conversation, type Permission, type Role
 import { ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { agentReplyInput, parse, patchConversationInput, uuid } from "./validate";
 import { refFor } from "./engine";
+import { deliver } from "../channels/service";
+import type { Fetch } from "../channels/whatsapp";
 
 export interface AuthContext {
   userId: string;
@@ -64,14 +66,15 @@ export async function getThread(repo: Repo, ctx: AuthContext, id: string) {
   };
 }
 
-export async function agentReply(repo: Repo, ctx: AuthContext, id: string, body: unknown) {
+export async function agentReply(repo: Repo, ctx: AuthContext, id: string, body: unknown, f?: Fetch) {
   requirePermission(ctx, "inbox.reply");
   const { text } = parse(agentReplyInput, body);
   const conv = await loadConv(repo, ctx, id);
   const msg = await repo.addMessage(ctx.orgId, id, { sender: "agent", authorId: ctx.userId, body: text });
   await repo.updateConversation(ctx.orgId, id, { status: "active_human", assignedTo: conv.assignedTo ?? ctx.userId, unreadForAgents: 0 });
   await repo.logActivity(ctx.orgId, { actor: ctx.userId, actorType: "user", action: `${ctx.displayName} replied in ${refFor(id)}`, targetType: "conversation", targetId: id });
-  return msg;
+  const delivery = await deliver(repo, ctx.orgId, conv, text, f);
+  return { message: msg, delivery };
 }
 
 export async function updateConversation(repo: Repo, ctx: AuthContext, id: string, body: unknown) {

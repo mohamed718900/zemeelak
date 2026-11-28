@@ -58,7 +58,7 @@ export async function finishPendingSignup(): Promise<boolean> {
   if (await getRepo().getMember(u.id)) return false;
   const m = (u.user_metadata ?? {}) as Record<string, string>;
   if (!m.company) return false;
-  const { error } = await sb.rpc("create_organization", { p_name: m.company, p_display_name: m.display_name ?? u.email, p_email: u.email, p_country: m.country ?? "SA", p_locale: m.locale ?? "ar" });
+  const { error } = await sb.rpc("create_organization", { p_name: m.company, p_display_name: m.display_name ?? u.email, p_email: u.email, p_country: m.country ?? "EG", p_locale: m.locale ?? "ar" });
   if (error) { console.error("[signup] could not create workspace", error.message); return false; }
   return true;
 }

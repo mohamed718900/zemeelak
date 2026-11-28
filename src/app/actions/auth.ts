@@ -37,7 +37,7 @@ const signupSchema = z.object({
   name: z.string().trim().min(1).max(120),
   email: z.string().trim().email().max(200),
   password: z.string().min(8, "Password must be at least 8 characters").max(200),
-  country: z.enum(["SA", "EG", "AE", "KW", "QA", "BH", "OM", "OTHER"]),
+  country: z.literal("EG"),
 });
 
 export async function signup(form: FormData) {

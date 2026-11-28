@@ -23,7 +23,7 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
   const open = convs.filter((c) => c.status !== "resolved").length;
   const waiting = convs.filter((c) => c.status === "waiting_human").length;
   const resolved = convs.filter((c) => c.status === "resolved").length;
-  const fmt = new Intl.DateTimeFormat(locale === "ar" ? "ar-SA" : "en-GB", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" });
+  const fmt = new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" });
 
   const kpis = [[d.overview.open, open, "text-ink"], [d.overview.waiting, waiting, waiting ? "text-warn" : "text-ink"], [d.overview.resolved, resolved, "text-good"]] as const;
   return (

@@ -1,8 +1,8 @@
 # Zemeelak (زميلك)
 
-AI employees for growing businesses in the Gulf and Egypt. Multi-tenant SaaS built with Next.js, Supabase and Claude.
+AI employees for growing businesses in Egypt. Multi-tenant SaaS built with Next.js, Supabase and Claude. Prices are in EGP and the AI writes Arabic replies in friendly Egyptian Arabic.
 
-This is development stage 1. What works today:
+This is development stage 2. What works today:
 
 | Area | Status |
 | --- | --- |
@@ -12,8 +12,10 @@ This is development stage 1. What works today:
 | AI customer service: website chat widget, knowledge-base answers, escalation, lead capture | Done, tested |
 | Live inbox: search, filters, manual replies, assignment, resolve and reopen | Done, tested |
 | Overview dashboard with real counts, activity log and honest channel status | Done |
-| Knowledge-base upload screen, agent settings editor | Stage 2 |
-| WhatsApp, Instagram and email channels | Stage 2 (shown as "Not connected" until then) |
+| Knowledge base: upload PDF, Word, Excel, CSV or text; approve before use; delete | Done, tested |
+| Agent settings editor (name, tone, languages, welcome messages, hours, handover words, instructions) | Done, tested |
+| WhatsApp Business: connect a number, receive messages, AI replies, agent replies from the inbox | Done, tested with a simulated Meta API |
+| Instagram and email channels | Later update (shown as "Not available yet") |
 | Accountant, Sales, HR, Receptionist, Procurement, Inventory, Marketing | Stage 3 |
 | AI Business Manager | Stage 4 |
 | Super-admin console, plans and payments | Stage 5 |
@@ -33,13 +35,22 @@ There are two demo businesses so you can check that one never sees the other's d
 
 ## Production setup
 
-1. Create a Supabase project. In the SQL editor, run `supabase/migrations/0001_core.sql`, then `0002_functions.sql` (or use `supabase db push` with the Supabase CLI).
+1. Create a Supabase project. In the SQL editor, run `supabase/migrations/0001_core.sql`, then `0002_functions.sql`, then `0003_stage2.sql` (or use `supabase db push` with the Supabase CLI).
 2. In Supabase Auth, enable email sign-up. Email confirmation can stay on: the workspace is created on first sign-in.
-3. Copy `.env.example` to `.env.local` and fill in the Supabase URL, anon key, service role key and `ANTHROPIC_API_KEY`.
+3. Copy `.env.example` to `.env.local` and fill in the Supabase URL, anon key, service role key, `ANTHROPIC_API_KEY` and `ENCRYPTION_KEY`.
 4. `npm run build && npm start`, or deploy to Vercel and add the same environment variables there.
 5. To make yourself platform owner, insert your user id into `platform_admins`.
 
 If the Supabase keys are missing and `DEMO_MODE` is not `true`, the app shows a setup notice instead of running on sample data.
+
+## Connecting WhatsApp
+
+One Meta app serves every business on the platform.
+
+1. Platform owner, once: create an app at developers.facebook.com with the WhatsApp product. Set `WHATSAPP_APP_SECRET` (App settings > Basic) and choose a `WHATSAPP_VERIFY_TOKEN`. In WhatsApp > Configuration, set the callback URL to `https://YOUR-DOMAIN/api/channels/whatsapp/webhook`, enter the same verify token, and subscribe to the `messages` field.
+2. Each business: in Zemeelak go to Integrations and enter the phone number ID, WhatsApp Business Account ID and a permanent system-user access token. Zemeelak checks them with Meta, subscribes the app to that account and stores the token encrypted.
+
+WhatsApp only allows free-form replies within 24 hours of the customer's last message. If an agent replies later, the inbox says the message wasn't delivered.
 
 ## Installing the chat widget on a client's website
 
@@ -60,17 +71,19 @@ Each business finds its snippet under Customer Service:
 ## Tests
 
 ```bash
-npm test              # unit, acceptance and row level security tests (34)
-npm run build && DEMO_MODE=true npx next start -p 3100
-npm run test:e2e      # 29 HTTP checks against the running server
+npm test              # unit, acceptance, knowledge, WhatsApp and row level security tests (60)
+npm run build && DEMO_MODE=true WHATSAPP_APP_SECRET=e2e-secret WHATSAPP_VERIFY_TOKEN=e2e-verify npx next start -p 3100
+npm run test:e2e      # 51 HTTP checks against the running server
 ```
 
 The row level security tests run the real migrations in an embedded Postgres (PGlite) and check that one business can't read or change another's data, that roles are respected, and that users can't write the audit log.
 
-## Known limits of stage 1
+## Known limits
 
 - The rate limiter is in memory. On serverless or multi-instance hosting, back it with Redis (for example Upstash). See `src/lib/security/rate-limit.ts`.
 - Knowledge search uses Postgres full-text search with Arabic letter normalisation. A `vector(1024)` column is ready for embeddings once an embeddings provider is chosen.
 - The inbox refreshes every 4 seconds. Supabase Realtime can replace polling later.
 - Activity log entries are written in English.
+- Scanned PDFs (images without text) can't be read yet. The upload says so.
+- Duplicate WhatsApp deliveries are filtered in memory per server; with several servers, add a shared store.
 - Plan prices are placeholders (`[PRICE]`) until you set them.

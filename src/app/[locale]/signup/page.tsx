@@ -6,7 +6,6 @@ import { Logo } from "@/components/Logo";
 import { signup } from "@/app/actions/auth";
 import { SetupNotice } from "@/components/SetupNotice";
 
-const COUNTRIES: [string, string, string][] = [["SA", "Saudi Arabia", "السعودية"], ["EG", "Egypt", "مصر"], ["AE", "United Arab Emirates", "الإمارات"], ["KW", "Kuwait", "الكويت"], ["QA", "Qatar", "قطر"], ["BH", "Bahrain", "البحرين"], ["OM", "Oman", "عُمان"], ["OTHER", "Other", "أخرى"]];
 
 export default async function Signup({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ error?: string; plan?: string }> }) {
   const { locale } = await params;
@@ -32,9 +31,7 @@ export default async function Signup({ params, searchParams }: { params: Promise
           <input type="hidden" name="locale" value={locale} />
           <label className="flex flex-col gap-1.5 text-sm">{d.auth.company}<input name="company" required maxLength={160} className="input" /></label>
           <label className="flex flex-col gap-1.5 text-sm">{d.auth.yourName}<input name="name" required maxLength={120} autoComplete="name" className="input" /></label>
-          <label className="flex flex-col gap-1.5 text-sm">{d.auth.country}
-            <select name="country" className="input" defaultValue="SA">{COUNTRIES.map(([v, en, ar]) => <option key={v} value={v}>{locale === "ar" ? ar : en}</option>)}</select>
-          </label>
+          <input type="hidden" name="country" value="EG" />
           <label className="flex flex-col gap-1.5 text-sm">{d.auth.email}<input name="email" type="email" required autoComplete="email" className="input" /></label>
           <label className="flex flex-col gap-1.5 text-sm">{d.auth.password}<input name="password" type="password" required minLength={8} autoComplete="new-password" className="input" /></label>
           <button className="btn btn-primary !min-h-11">{d.auth.signup}</button>

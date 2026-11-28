@@ -33,6 +33,7 @@ beforeAll(async () => {
     grant select, insert, update, delete on all tables in schema public to authenticated;
     grant execute on all functions in schema public to authenticated;`);
   await db.exec(readFileSync(path.join(__dirname, "../supabase/migrations/0002_functions.sql"), "utf8"));
+  await db.exec(readFileSync(path.join(__dirname, "../supabase/migrations/0003_stage2.sql"), "utf8"));
   await db.exec(`
     insert into organizations(id, name, slug) values ('${A}','Bayt Al Qahwa','bayt'), ('${B}','Smile Studio','smile');
     insert into profiles(user_id, display_name, email) values
@@ -110,11 +111,24 @@ describe("row level security", () => {
     const sub = (await db.query<{ status: string; plan_id: string }>("select status, plan_id from subscriptions where org_id = $1", [org])).rows[0];
     expect(sub).toEqual({ status: "trialing", plan_id: "professional" });
     await expect(as(newUser, "select create_organization('Second', 'Huda', 'h@t')")).rejects.toThrow(/already owns/);
-    await expect(as("00000000-0000-4000-8000-0000000000c2", "select create_organization('Big Co', 'X', 'x@y', 'SA', 'en', 'enterprise')")).rejects.toThrow(/self-serve/);
+    await expect(as("00000000-0000-4000-8000-0000000000c2", "select create_organization('Big Co', 'X', 'x@y', 'EG', 'en', 'enterprise')")).rejects.toThrow(/self-serve/);
   });
 
   it("users cannot call internal helpers", async () => {
     await expect(as(ownerB, "select increment_unread($1, '20000000-0000-4000-8000-00000000000a')", [A])).rejects.toThrow();
+  });
+
+  it("signed-in users can see channel status but never the encrypted credentials", async () => {
+    await db.exec(`insert into integrations(org_id, channel, status, external_id, secret) values ('${A}','whatsapp','live','123456789','v1.secret')`);
+    const ok = await as<{ status: string }>(ownerA, "select status, external_id from integrations where org_id = $1", [A]);
+    expect(ok).toEqual([{ status: "live", external_id: "123456789" }]);
+    await expect(as(ownerA, "select secret from integrations")).rejects.toThrow();
+    await expect(as(ownerA, "update integrations set status = 'not_connected' where org_id = $1", [A])).rejects.toThrow();
+    expect(await as(ownerB, "select status from integrations")).toHaveLength(0);
+  });
+
+  it("a WhatsApp number can only be connected to one business", async () => {
+    await expect(db.exec(`insert into integrations(org_id, channel, status, external_id) values ('${B}','whatsapp','live','123456789')`)).rejects.toThrow();
   });
 
   it("anonymous visitors have no direct table access", async () => {

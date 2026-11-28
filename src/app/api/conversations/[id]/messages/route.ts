@@ -9,7 +9,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   return handle(async () => {
     const ctx = await requireAuth();
     if (!rateLimit(`reply:${ctx.userId}`, 60, 60_000)) throw new RateLimitError();
-    const msg = await agentReply(getRepo(), ctx, (await params).id, await readJson(req));
-    return json({ message: msg }, 201);
+    const result = await agentReply(getRepo(), ctx, (await params).id, await readJson(req));
+    return json(result, 201);
   });
 }

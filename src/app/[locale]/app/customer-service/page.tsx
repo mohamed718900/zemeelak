@@ -8,6 +8,7 @@ import { getRepo } from "@/lib/data";
 import { isLocale, t } from "@/lib/i18n";
 import { ForbiddenError } from "@/lib/errors";
 import { CopyButton } from "@/components/CopyButton";
+import { SettingsForm } from "@/components/SettingsForm";
 
 export default async function CustomerService({ params }: { params: Promise<{ locale: string }> }) {
   const ctxPromise = getAuthContext(); // before any other await
@@ -28,10 +29,6 @@ export default async function CustomerService({ params }: { params: Promise<{ lo
   const snippet = `<script src="${origin}/widget.js" data-workspace="${org?.widgetKey}" data-lang="${org?.defaultLocale}" async></script>`;
   const byIntent = new Map<string, number>();
   convs.forEach((c) => byIntent.set(c.intent ?? "general", (byIntent.get(c.intent ?? "general") ?? 0) + 1));
-  const rows: [string, string][] = [
-    [d.cs.name, s.agentName], [d.cs.personality, s.personality], [d.cs.languages, s.languages.join(", ")],
-    [d.cs.hours, s.workingHours || "—"], [d.cs.escalation, s.escalationKeywords.join(", ")], [d.cs.instructions, s.responseInstructions || "—"],
-  ];
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -42,10 +39,7 @@ export default async function CustomerService({ params }: { params: Promise<{ lo
         </div>
       </div>
       <div className="grid items-start gap-5 [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
-        <section className="card flex flex-col gap-2 p-5">
-          <h2 className="mb-1 font-semibold">{d.cs.settings}</h2>
-          {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 border-b border-line py-2 text-sm last:border-0"><span className="text-muted">{k}</span><span className="text-end">{v}</span></div>)}
-        </section>
+        <div className="[grid-row:span_2]"><SettingsForm initial={s} d={d.cs} f={d.form} canEdit={ctx.permissions.includes("cs.configure")} /></div>
         <section className="card flex flex-col gap-3 p-5">
           <h2 className="font-semibold">{d.cs.install}</h2>
           <p className="text-sm text-muted">{d.cs.installHelp}</p>
@@ -55,6 +49,7 @@ export default async function CustomerService({ params }: { params: Promise<{ lo
         <section className="card flex flex-col gap-3 p-5">
           <h2 className="font-semibold">{d.cs.knowledge}</h2>
           <p className="text-sm leading-relaxed text-muted">{d.cs.knowledgeHelp}</p>
+          <Link href={`/${locale}/app/knowledge`} className="btn btn-ghost self-start">{d.kb.title}</Link>
           <h3 className="mt-2 text-sm font-semibold">{d.inbox.intent}</h3>
           {[...byIntent].length === 0 ? <p className="text-sm text-muted">{d.inbox.empty}</p> :
             [...byIntent].sort((a, b) => b[1] - a[1]).map(([k, n]) => <div key={k} className="flex justify-between text-sm"><span>{k.replace("_", " ")}</span><span className="text-muted">{n}</span></div>)}

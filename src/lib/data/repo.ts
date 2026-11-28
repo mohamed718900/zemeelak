@@ -1,4 +1,5 @@
 import type {
+  AuditEntry, Integration, IntegrationChannel, KnowledgeDocument, DocumentStatus,
   ActivityEntry, Conversation, ConversationStatus, CsSettings, Customer, KnowledgeChunk, Member, Message, Organization, Priority, Sender, Channel,
 } from "./types";
 
@@ -31,7 +32,23 @@ export interface Repo {
 
   searchKnowledge(orgId: string, query: string, limit: number): Promise<{ chunk: KnowledgeChunk; score: number }[]>;
 
-  listIntegrations(orgId: string): Promise<{ channel: string; status: "not_connected" | "sandbox" | "live" | "error" }[]>;
+  listDocuments(orgId: string): Promise<KnowledgeDocument[]>;
+  getDocument(orgId: string, id: string): Promise<KnowledgeDocument | null>;
+  createDocument(orgId: string, data: { title: string; mimeType: string; sizeBytes: number; uploadedBy: string }): Promise<KnowledgeDocument>;
+  storeOriginal(orgId: string, documentId: string, filename: string, bytes: Uint8Array, mimeType: string): Promise<void>;
+  addChunks(orgId: string, documentId: string, chunks: string[]): Promise<void>;
+  updateDocument(orgId: string, id: string, patch: Partial<{ status: DocumentStatus; approved: boolean; chunkCount: number; error: string | null }>): Promise<KnowledgeDocument>;
+  deleteDocument(orgId: string, id: string): Promise<void>;
+
+  updateCsSettings(orgId: string, s: Omit<CsSettings, "orgId">): Promise<CsSettings>;
+
+  getIntegration(orgId: string, channel: IntegrationChannel): Promise<Integration | null>;
+  upsertIntegration(orgId: string, channel: IntegrationChannel, patch: Partial<Omit<Integration, "orgId" | "channel" | "updatedAt">>): Promise<Integration>;
+  /** Cross-tenant lookup used only to route incoming channel webhooks to the right business. */
+  findIntegrationByExternalId(channel: IntegrationChannel, externalId: string): Promise<Integration | null>;
+  audit(orgId: string, entry: AuditEntry): Promise<void>;
+
+  listIntegrations(orgId: string): Promise<Integration[]>;
 
   logActivity(orgId: string, entry: Omit<ActivityEntry, "id" | "orgId" | "createdAt">): Promise<void>;
   listActivity(orgId: string, limit?: number): Promise<ActivityEntry[]>;

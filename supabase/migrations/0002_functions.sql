@@ -9,7 +9,7 @@ revoke all on function increment_unread(uuid, uuid) from public, authenticated, 
 
 -- Called by a signed-in user right after sign-up. Creates their workspace,
 -- makes them owner, starts a trial and switches on the customer service employee.
-create or replace function create_organization(p_name text, p_display_name text, p_email text, p_country text default 'SA', p_locale text default 'ar', p_plan text default 'professional')
+create or replace function create_organization(p_name text, p_display_name text, p_email text, p_country text default 'EG', p_locale text default 'ar', p_plan text default 'professional')
 returns uuid
 language plpgsql security definer set search_path = public as $$
 declare

@@ -97,6 +97,44 @@ export interface KnowledgeChunk {
   content: string;
 }
 
+export type DocumentStatus = "processing" | "ready" | "failed";
+
+export interface KnowledgeDocument {
+  id: string;
+  orgId: string;
+  title: string;
+  mimeType: string;
+  status: DocumentStatus;
+  approved: boolean; // only approved, ready documents are used to answer customers
+  sizeBytes: number;
+  chunkCount: number;
+  error: string | null;
+  createdAt: string;
+}
+
+export type IntegrationChannel = "web" | "whatsapp" | "instagram" | "email";
+export type IntegrationStatus = "not_connected" | "sandbox" | "live" | "error";
+
+export interface Integration {
+  orgId: string;
+  channel: IntegrationChannel;
+  status: IntegrationStatus;
+  externalId: string | null; // e.g. WhatsApp phone number id, used to route incoming webhooks
+  config: Record<string, string>; // non-secret display settings
+  secret: string | null; // encrypted credentials (AES-256-GCM), never sent to the browser
+  lastError: string | null;
+  updatedAt: string;
+}
+
+export interface AuditEntry {
+  userId: string | null;
+  action: string;
+  entity: string;
+  entityId: string | null;
+  before?: unknown;
+  after?: unknown;
+}
+
 export interface ActivityEntry {
   id: string;
   orgId: string;

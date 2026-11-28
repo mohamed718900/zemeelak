@@ -19,11 +19,11 @@ export const homepage = {
     "v": {
       "channel": "WhatsApp · Customer Service",
       "live": "Live",
-      "q": "Do you deliver to Jeddah? How long does it take?",
-      "a": "Yes, we deliver across Saudi Arabia. Jeddah orders usually arrive in 2 to 3 working days, and delivery is free on orders over SAR 200.",
+      "q": "Do you deliver to Alexandria? How long does it take?",
+      "a": "Yes, we deliver across Egypt. Alexandria orders usually arrive in 2 to 3 working days, and delivery is free on orders over EGP 2,000.",
       "src": "Answered from: Delivery policy.pdf",
       "wait": "Waiting for your approval",
-      "pay": "Supplier payment · Al Rawabi Packaging · SAR 8,400",
+      "pay": "Supplier payment · El Nour Packaging · EGP 42,000",
       "review": "Review",
       "approve": "Approve"
     },
@@ -151,7 +151,7 @@ export const homepage = {
         "n": "Starter",
         "tag": "",
         "price": "[PRICE]",
-        "per": "/ month",
+        "per": "EGP / month",
         "d": "For a business that wants help with customers first.",
         "f": [
           "1 AI employee: Customer Service",
@@ -166,7 +166,7 @@ export const homepage = {
         "n": "Professional",
         "tag": "Recommended",
         "price": "[PRICE]",
-        "per": "/ month",
+        "per": "EGP / month",
         "d": "For businesses ready to hand over the back office.",
         "f": [
           "Up to 4 AI employees",
@@ -222,7 +222,7 @@ export const homepage = {
     ],
     "bandT": "Start with customer service this week",
     "bandS": "Connect your website chat, upload your price list and watch the first conversations come in.",
-    "tagline": "AI employees for growing businesses in the Gulf and Egypt.",
+    "tagline": "AI employees for growing businesses in Egypt.",
     "cols": [
       {
         "h": "Product",
@@ -271,11 +271,11 @@ export const homepage = {
     "v": {
       "channel": "واتساب · خدمة العملاء",
       "live": "مباشر",
-      "q": "هل توصلون إلى جدة؟ وكم تستغرق المدة؟",
-      "a": "نعم، نوصل إلى جميع مناطق المملكة. تصل طلبات جدة عادةً خلال يومين إلى ثلاثة أيام عمل، والتوصيل مجاني للطلبات فوق 200 ريال.",
+      "q": "بتوصلوا إسكندرية؟ والتوصيل بياخد قد إيه؟",
+      "a": "أيوه، بنوصل لكل محافظات مصر. طلبات إسكندرية بتوصل عادةً خلال يومين إلى ثلاثة أيام عمل، والتوصيل مجاني للطلبات فوق 2000 جنيه.",
       "src": "المصدر: سياسة التوصيل.pdf",
       "wait": "بانتظار موافقتك",
-      "pay": "دفعة لمورد · الروابي للتغليف · 8,400 ريال",
+      "pay": "دفعة لمورد · النور للتغليف · 42,000 جنيه",
       "review": "مراجعة",
       "approve": "اعتماد"
     },
@@ -403,7 +403,7 @@ export const homepage = {
         "n": "الأساسية",
         "tag": "",
         "price": "[السعر]",
-        "per": "/ شهريًا",
+        "per": "جنيه / شهريًا",
         "d": "لمن يريد البدء بخدمة العملاء.",
         "f": [
           "موظف ذكي واحد: خدمة العملاء",
@@ -418,7 +418,7 @@ export const homepage = {
         "n": "الاحترافية",
         "tag": "نوصي بها",
         "price": "[السعر]",
-        "per": "/ شهريًا",
+        "per": "جنيه / شهريًا",
         "d": "لمن هو مستعد لتسليم الأعمال الإدارية.",
         "f": [
           "حتى 4 موظفين أذكياء",
@@ -474,7 +474,7 @@ export const homepage = {
     ],
     "bandT": "ابدأ بخدمة العملاء هذا الأسبوع",
     "bandS": "اربط دردشة موقعك، وارفع قائمة أسعارك، وتابع أولى المحادثات وهي تصل.",
-    "tagline": "موظفون بالذكاء الاصطناعي للشركات النامية في الخليج ومصر.",
+    "tagline": "موظفون بالذكاء الاصطناعي للشركات النامية في مصر.",
     "cols": [
       {
         "h": "المنتج",

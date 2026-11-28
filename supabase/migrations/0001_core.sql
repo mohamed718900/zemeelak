@@ -28,7 +28,7 @@ create table plans (
   name text not null,
   monthly_price numeric(12,2),               -- null = custom quote
   yearly_price numeric(12,2),
-  currency text not null default 'SAR',
+  currency text not null default 'EGP',
   max_ai_employees int not null,
   max_seats int,                             -- null = unlimited
   max_conversations int,
@@ -42,7 +42,7 @@ create table organizations (
   name text not null check (char_length(name) between 1 and 160),
   slug text not null unique,
   widget_key text not null unique default ('ws_' || replace(gen_random_uuid()::text,'-','')),
-  country text not null default 'SA',
+  country text not null default 'EG',
   default_locale text not null default 'ar' check (default_locale in ('ar','en')),
   created_at timestamptz not null default now()
 );
@@ -185,7 +185,7 @@ create index on knowledge_chunks(org_id);
 create table products (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references organizations(id) on delete cascade,
-  sku text, name text not null, price numeric(12,2), currency text not null default 'SAR',
+  sku text, name text not null, price numeric(12,2), currency text not null default 'EGP',
   created_at timestamptz not null default now()
 );
 create table suppliers (
@@ -196,7 +196,7 @@ create table suppliers (
 create table transactions (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references organizations(id) on delete cascade,
-  occurred_on date not null, amount numeric(14,2) not null, currency text not null default 'SAR',
+  occurred_on date not null, amount numeric(14,2) not null, currency text not null default 'EGP',
   direction text not null check (direction in ('in','out')), category text,
   status text not null default 'draft' check (status in ('draft','posted')),
   posted_by uuid references profiles(user_id), posted_at timestamptz,

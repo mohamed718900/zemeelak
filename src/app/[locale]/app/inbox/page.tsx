@@ -15,7 +15,7 @@ export default async function InboxPage({ params }: { params: Promise<{ locale: 
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">{d.inbox.title}</h1>
-      <Inbox d={d.inbox} locale={locale} userId={ctx.userId} canAssign={ctx.permissions.includes("inbox.assign")} canReply={ctx.permissions.includes("inbox.reply")} />
+      <Inbox d={d.inbox} locale={locale} userId={ctx.userId} canAssign={ctx.permissions.includes("inbox.assign")} canReply={ctx.permissions.includes("inbox.reply")} deliveryFailed={d.delivery.failed} />
     </div>
   );
 }
