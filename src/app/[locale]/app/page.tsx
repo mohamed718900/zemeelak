@@ -1,15 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireAuth } from "@/lib/auth";
+import { getAuthContext } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { getRepo } from "@/lib/data";
 import { isLocale, t } from "@/lib/i18n";
 import { StatusBadge } from "@/components/StatusBadge";
 
 export default async function Overview({ params }: { params: Promise<{ locale: string }> }) {
+  const ctxPromise = getAuthContext(); // before any other await
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const d = t(locale);
-  const ctx = await requireAuth();
+  const ctx = await ctxPromise;
+  if (!ctx) redirect(`/${locale}/login`);
   const repo = getRepo();
   const canInbox = ctx.permissions.includes("inbox.read");
   const [convs, activity, integrations] = await Promise.all([

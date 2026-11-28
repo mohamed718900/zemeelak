@@ -10,12 +10,13 @@ import { isLocale } from "@/lib/i18n";
 const loc = (v: FormDataEntryValue | null) => (typeof v === "string" && isLocale(v) ? v : "ar");
 
 export async function demoLogin(form: FormData) {
+  const store = await cookies(); // read first: some hosts lose request context after other awaits
   const locale = loc(form.get("locale"));
   if (getEnv().mode !== "demo") redirect(`/${locale}/login`);
   const userId = String(form.get("userId") ?? "");
   const member = await getRepo().getMember(userId);
   if (!member) redirect(`/${locale}/login?error=1`);
-  (await cookies()).set(DEMO_COOKIE, userId, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 8 });
+  store.set(DEMO_COOKIE, userId, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 8 });
   redirect(`/${locale}/app`);
 }
 
@@ -55,9 +56,10 @@ export async function signup(form: FormData) {
 }
 
 export async function signOut(form: FormData) {
+  const store = await cookies();
   const locale = loc(form.get("locale"));
   const env = getEnv();
+  store.delete(DEMO_COOKIE);
   if (env.mode === "production") await (await supabaseServer()).auth.signOut();
-  (await cookies()).delete(DEMO_COOKIE);
   redirect(`/${locale}`);
 }

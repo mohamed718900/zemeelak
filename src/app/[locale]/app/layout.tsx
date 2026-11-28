@@ -13,11 +13,12 @@ import { signOut } from "@/app/actions/auth";
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {
+  const env = getEnv();
+  const ctxPromise = env.mode === "unconfigured" ? Promise.resolve(null) : getAuthContext(); // before any other await
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const env = getEnv();
   if (env.mode === "unconfigured") return <SetupNotice locale={locale} />;
-  let ctx = await getAuthContext();
+  let ctx = await ctxPromise;
   if (!ctx && (await finishPendingSignup())) ctx = await getAuthContext();
   if (!ctx) redirect(`/${locale}/login`);
   const org = await getRepo().getOrg(ctx.orgId);

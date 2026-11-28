@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { requireAuth } from "@/lib/auth";
+import { getAuthContext } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { requirePermission } from "@/lib/cs/inbox";
 import { getRepo } from "@/lib/data";
 import { isLocale, t } from "@/lib/i18n";
@@ -9,17 +10,20 @@ import { ForbiddenError } from "@/lib/errors";
 import { CopyButton } from "@/components/CopyButton";
 
 export default async function CustomerService({ params }: { params: Promise<{ locale: string }> }) {
+  const ctxPromise = getAuthContext(); // before any other await
+  const headersPromise = headers();
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const d = t(locale);
-  const ctx = await requireAuth();
+  const ctx = await ctxPromise;
+  if (!ctx) redirect(`/${locale}/login`);
   try { requirePermission(ctx, "inbox.read"); } catch (e) {
     if (e instanceof ForbiddenError) return <p className="text-muted">{e.message}</p>;
     throw e;
   }
   const repo = getRepo();
   const [org, s, convs] = await Promise.all([repo.getOrg(ctx.orgId), repo.getCsSettings(ctx.orgId), repo.listConversations(ctx.orgId)]);
-  const h = await headers();
+  const h = await headersPromise;
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   const snippet = `<script src="${origin}/widget.js" data-workspace="${org?.widgetKey}" data-lang="${org?.defaultLocale}" async></script>`;
   const byIntent = new Map<string, number>();
