@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+/* Zemeelak design tokens: Porcelain & Plum (approved Phase 1) */
+:root {
+  --bg: #faf9fb;
+  --surface: #ffffff;
+  --ink: #221b26;
+  --muted: #665c6b;
+  --line: #ece8ef;
+  --soft: #f5f2f6;
+  --primary: #4a2d52;
+  --on-primary: #ffffff;
+  --accent: #b48aa8;
+  --accent-text: #6e3f70;
+  --accent-soft: #f4ecf3;
+  --good: #1f7a4d;
+  --good-soft: #e6f2ea;
+  --warn: #8f5400;
+  --warn-soft: #fbf0de;
+  --bad: #b42318;
+  --bad-soft: #fce8e5;
+  --font-latin: "Outfit", system-ui, sans-serif;
+  --font-arabic: "Alexandria", "Outfit", system-ui, sans-serif;
+}
+
+[data-theme="dark"] {
+  --bg: #17121a;
+  --surface: #211a25;
+  --ink: #f3eef5;
+  --muted: #b3a8b8;
+  --line: #342b39;
+  --soft: #2a2130;
+  --primary: #d4b3db;
+  --on-primary: #221b26;
+  --accent: #b48aa8;
+  --accent-text: #e2c6dc;
+  --accent-soft: #33263a;
+  --good: #7fd3a4;
+  --good-soft: #1b3326;
+  --warn: #f3c46b;
+  --warn-soft: #3a2e14;
+  --bad: #ff9c90;
+  --bad-soft: #3d1d1a;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-soft: var(--soft);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --radius-card: 16px;
+}
+
+html { background: var(--bg); color: var(--ink); }
+body { font-family: var(--font-latin); -webkit-font-smoothing: antialiased; }
+html[lang="ar"] body { font-family: var(--font-arabic); }
+
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 40px; padding: 0 1.1rem; border-radius: 999px; font-weight: 600; font-size: .9rem; transition: opacity .15s; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-primary { background: var(--primary); color: var(--on-primary); }
+.btn-ghost { border: 1px solid var(--line); color: var(--ink); background: transparent; }
+.input { width: 100%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 12px; padding: .65rem .85rem; font-size: .95rem; }
+.badge { display: inline-flex; align-items: center; font-size: .75rem; font-weight: 500; padding: .15rem .6rem; border-radius: 999px; white-space: nowrap; }
