@@ -107,5 +107,42 @@ const sig = "sha256=" + createHmac("sha256", "e2e-secret").update(body).digest("
 ok("webhook accepts a signed payload (unknown number is ignored)", (await fetch(BASE + "/api/channels/whatsapp/webhook", { method: "POST", body, headers: { "x-hub-signature-256": sig } })).status === 200);
 for (const p of ["/ar/app/knowledge", "/en/app/integrations", "/ar/app/customer-service"]) ok(`page ${p} renders`, (await fetch(BASE + p, { headers: as(OWNER_A) })).status === 200);
 
+// Stage 3a: AI employees, sales and approvals
+const mk = await (await req("/api/employees", { headers: as(OWNER_A) })).json();
+ok("marketplace shows Sales hired for A", mk.employees.find((e) => e.kind === "sales").hired === true && mk.plan.maxAiEmployees > 0);
+ok("agent cannot hire → 403", (await req("/api/employees/sales", { method: "POST", headers: as(AGENT_A) })).status === 403);
+ok("business B cannot use sales before hiring → 400", (await req("/api/sales", { headers: as(OWNER_B) })).status === 400);
+const lt = token + "s";
+await req("/api/widget/messages", { method: "POST", body: JSON.stringify({ widgetKey: KEY_A, visitorToken: lt, text: "What is your wholesale price for 20 kg of beans? My number is 01001234567" }) });
+const sd = await (await req("/api/sales", { headers: as(OWNER_A) })).json();
+const auto = sd.pipeline.find((l) => l.source === "web" && l.stage === "new");
+ok("chat asking for wholesale price becomes a lead automatically", !!auto, JSON.stringify(sd.pipeline.map((l) => l.title)));
+ok("dashboard has pipeline value and at-risk list", sd.dashboard.pipelineValue > 0 && sd.dashboard.atRisk.length >= 1);
+ok("B cannot open A's lead → 404 or 400", [400, 404].includes((await req(`/api/sales/leads/${auto?.id}`, { headers: as(OWNER_B) })).status));
+ok("lost without reason → 400", (await req(`/api/sales/leads/${auto?.id}/stage`, { method: "POST", headers: as(OWNER_A), body: JSON.stringify({ stage: "lost" }) })).status === 400);
+ok("move lead to qualified", (await req(`/api/sales/leads/${auto?.id}/stage`, { method: "POST", headers: as(OWNER_A), body: JSON.stringify({ stage: "qualified" }) })).status === 200);
+const qr = await req(`/api/sales/leads/${auto?.id}/quotes`, { method: "POST", headers: as(OWNER_A), body: JSON.stringify({ lines: [{ description: "Beans 1 kg", quantity: 20, unitPrice: 650.5 }], validDays: 14 }) });
+const qj = await qr.json();
+ok("quotation created with exact total and no assumed tax", qr.status === 201 && qj.quote.total === 13010 && qj.quote.tax === 0, JSON.stringify(qj));
+const sq = await (await req(`/api/sales/quotes/${qj.quote?.id}/send`, { method: "POST", headers: as(OWNER_A) })).json();
+ok("quotation sent to the customer's chat", sq.quote?.status === "sent");
+const lth = await (await req(`/api/widget/thread?widgetKey=${KEY_A}&token=${lt}`)).json();
+ok("   customer sees the quotation message", lth.messages.some((m) => m.sender === "agent" && /13,010|13010/.test(m.body)));
+ok("tax without a rate → 400", (await req("/api/sales/tax", { method: "PUT", headers: as(OWNER_A), body: JSON.stringify({ enabled: true, label: "VAT", rate: null }) })).status === 400);
+ok("agent cannot change tax → 403", (await req("/api/sales/tax", { method: "PUT", headers: as(AGENT_A), body: JSON.stringify({ enabled: true, label: "VAT", rate: 14 }) })).status === 403);
+const fu = await req(`/api/sales/leads/${auto?.id}/ai`, { method: "POST", headers: as(OWNER_A), body: JSON.stringify({ action: "followup" }) });
+ok("AI follow-up goes to approvals, not to the customer", fu.status === 200 || fu.status === 201);
+const ap = await (await req("/api/approvals?status=pending", { headers: as(OWNER_A) })).json();
+const pend = ap.approvals.find((a) => a.payload.opportunityId === auto?.id);
+ok("approval is waiting", !!pend && ap.canDecide === true);
+ok("agent cannot approve → 403", (await req(`/api/approvals/${pend?.id}`, { method: "POST", headers: as(AGENT_A), body: JSON.stringify({ decision: "approve" }) })).status === 403);
+const beforeN = (await (await req(`/api/widget/thread?widgetKey=${KEY_A}&token=${lt}`)).json()).messages.length;
+ok("owner approves with edited text", (await req(`/api/approvals/${pend?.id}`, { method: "POST", headers: as(OWNER_A), body: JSON.stringify({ decision: "approve", text: "Hi, just checking you got our quote. Karim" }) })).status === 200);
+const afterT = await (await req(`/api/widget/thread?widgetKey=${KEY_A}&token=${lt}`)).json();
+ok("   customer receives the approved follow-up once", afterT.messages.length === beforeN + 1 && afterT.messages.at(-1).body.includes("checking you got our quote"));
+ok("deciding twice is refused", (await req(`/api/approvals/${pend?.id}`, { method: "POST", headers: as(OWNER_A), body: JSON.stringify({ decision: "approve" }) })).status >= 400);
+for (const p of ["/ar/app/employees", "/en/app/sales", `/ar/app/sales/${auto?.id}`, "/en/app/approvals", `/en/app/sales/quotes/${qj.quote?.id}`, "/ar/app/sales"]) ok(`page ${p.replace(/[0-9a-f-]{36}/, ":id")} renders`, (await fetch(BASE + p, { headers: as(OWNER_A) })).status === 200);
+ok("B sees the hire prompt on sales page", (await (await fetch(BASE + "/en/app/sales", { headers: as(OWNER_B) })).text()).includes("isn"));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -9,15 +9,18 @@ export type Permission =
   | "finance.read"
   | "finance.approve"
   | "billing.manage"
-  | "team.manage";
+  | "team.manage"
+  | "sales.read"
+  | "sales.manage"
+  | "approvals.decide";
 
 /** Default permissions per role. Organisations can override these in role_permissions. */
 export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   super_admin: [],
-  owner: ["inbox.read", "inbox.reply", "inbox.assign", "cs.configure", "knowledge.manage", "finance.read", "finance.approve", "billing.manage", "team.manage"],
-  manager: ["inbox.read", "inbox.reply", "inbox.assign", "cs.configure", "knowledge.manage", "finance.read"],
-  employee: ["inbox.read"],
-  cs_agent: ["inbox.read", "inbox.reply"],
+  owner: ["inbox.read", "inbox.reply", "inbox.assign", "cs.configure", "knowledge.manage", "finance.read", "finance.approve", "billing.manage", "team.manage", "sales.read", "sales.manage", "approvals.decide"],
+  manager: ["inbox.read", "inbox.reply", "inbox.assign", "cs.configure", "knowledge.manage", "finance.read", "sales.read", "sales.manage", "approvals.decide"],
+  employee: ["inbox.read", "sales.read"],
+  cs_agent: ["inbox.read", "inbox.reply", "sales.read"],
   accountant: ["finance.read", "finance.approve"],
 };
 
@@ -134,6 +137,40 @@ export interface AuditEntry {
   before?: unknown;
   after?: unknown;
 }
+
+export type EmployeeKind = "customer_service" | "accountant" | "sales" | "hr" | "receptionist" | "procurement" | "inventory" | "marketing";
+
+export interface Plan { id: string; name: string; maxAiEmployees: number }
+export interface HiredEmployee { kind: EmployeeKind; enabled: boolean; displayName: string }
+
+export type ApprovalStatus = "pending" | "approved" | "rejected";
+export interface Approval {
+  id: string; orgId: string; employee: EmployeeKind; kind: string; title: string;
+  payload: Record<string, unknown>; status: ApprovalStatus; result: string | null;
+  decidedBy: string | null; decidedAt: string | null; createdAt: string;
+}
+
+export type OpportunityStage = "new" | "qualified" | "quote_sent" | "negotiation" | "won" | "lost";
+export const STAGES: OpportunityStage[] = ["new", "qualified", "quote_sent", "negotiation", "won", "lost"];
+export interface Opportunity {
+  id: string; orgId: string; customerId: string; conversationId: string | null;
+  title: string; value: number; currency: string; stage: OpportunityStage; source: "web" | "whatsapp" | "manual" | string;
+  ownerId: string | null; score: number; scoreReason: string | null;
+  nextAction: string | null; nextActionAt: string | null; lostReason: string | null;
+  closedAt: string | null; lastActivityAt: string; createdAt: string; updatedAt: string;
+}
+export interface OpportunityActivity {
+  id: string; orgId: string; opportunityId: string; kind: "note" | "stage" | "ai" | "message" | "quote" | "system";
+  authorType: "user" | "ai" | "system"; authorId: string | null; body: string; createdAt: string;
+}
+export interface QuoteLine { description: string; quantity: number; unitPrice: number }
+export interface Quote {
+  id: string; orgId: string; opportunityId: string; number: string; status: "draft" | "sent" | "accepted" | "declined";
+  currency: string; lines: QuoteLine[]; taxLabel: string | null; taxRate: number | null;
+  subtotal: number; tax: number; total: number; validUntil: string | null; notes: string | null;
+  createdBy: string | null; sentAt: string | null; createdAt: string;
+}
+export interface TaxSettings { orgId: string; enabled: boolean; label: string; rate: number | null }
 
 export interface ActivityEntry {
   id: string;

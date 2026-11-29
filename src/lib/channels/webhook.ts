@@ -12,7 +12,7 @@ const seen = (g.__zmSeen ??= new Set<string>());
  * business that owns the receiving number, runs it through the AI engine and
  * sends the reply back. Errors for one message never block the others.
  */
-export async function processWhatsAppWebhook(deps: { repo: Repo; provider: LLMProvider | null; timeoutMs?: number; fetch?: Fetch }, payload: unknown) {
+export async function processWhatsAppWebhook(deps: { repo: Repo; provider: LLMProvider | null; timeoutMs?: number; fetch?: Fetch; onCustomerMessage?: (orgId: string, conversationId: string) => Promise<void> }, payload: unknown) {
   const results: { messageId: string; outcome: string }[] = [];
   for (const m of parseWebhook(payload)) {
     if (seen.has(m.messageId)) { results.push({ messageId: m.messageId, outcome: "duplicate" }); continue; }
@@ -26,7 +26,7 @@ export async function processWhatsAppWebhook(deps: { repo: Repo; provider: LLMPr
 
     try {
       const text = m.kind === "text" ? m.text : org.defaultLocale === "ar" ? "[أرسل العميل رسالة غير نصية]" : "[Customer sent a non-text message]";
-      const res = await handleChannelMessage({ repo: deps.repo, provider: deps.provider, timeoutMs: deps.timeoutMs }, {
+      const res = await handleChannelMessage({ repo: deps.repo, provider: deps.provider, timeoutMs: deps.timeoutMs, onCustomerMessage: deps.onCustomerMessage }, {
         org, channel: "whatsapp", customerKey: whatsappCustomerKey(m.from), name: m.name, phone: "+" + m.from, text,
       });
       const conv = await deps.repo.getConversation(org.id, res.conversationId);

@@ -34,6 +34,10 @@ beforeAll(async () => {
     grant execute on all functions in schema public to authenticated;`);
   await db.exec(readFileSync(path.join(__dirname, "../supabase/migrations/0002_functions.sql"), "utf8"));
   await db.exec(readFileSync(path.join(__dirname, "../supabase/migrations/0003_stage2.sql"), "utf8"));
+  // 0004 assumes Supabase's standard roles; simulate a project with NO automatic grants first.
+  await db.exec("revoke all on all tables in schema public from authenticated, anon;");
+  await db.exec(readFileSync(path.join(__dirname, "../supabase/migrations/0004_grants.sql"), "utf8"));
+  await db.exec(readFileSync(path.join(__dirname, "../supabase/migrations/0005_sales.sql"), "utf8"));
   await db.exec(`
     insert into organizations(id, name, slug) values ('${A}','Bayt Al Qahwa','bayt'), ('${B}','Smile Studio','smile');
     insert into profiles(user_id, display_name, email) values
@@ -129,6 +133,27 @@ describe("row level security", () => {
 
   it("a WhatsApp number can only be connected to one business", async () => {
     await expect(db.exec(`insert into integrations(org_id, channel, status, external_id) values ('${B}','whatsapp','live','123456789')`)).rejects.toThrow();
+  });
+
+  it("sales data is private to each business and editable only by sales managers", async () => {
+    await db.exec(`
+      insert into opportunities(id, org_id, customer_id, title, value) values ('40000000-0000-4000-8000-00000000000a','${A}','10000000-0000-4000-8000-00000000000a','Wholesale beans', 38000);
+      insert into approvals(id, org_id, employee, kind, title) values ('50000000-0000-4000-8000-00000000000a','${A}','sales','followup.send','Follow-up');
+    `);
+    expect(await as(ownerA, "select id from opportunities")).toHaveLength(1);
+    expect(await as(ownerB, "select id from opportunities")).toHaveLength(0);
+    expect(await as(agentA, "select id from opportunities")).toHaveLength(1); // agents can read leads
+    expect(await as(agentA, "update opportunities set value = 1 where org_id = $1 returning id", [A])).toHaveLength(0); // but not change them
+    expect(await as(accountantA, "select id from opportunities")).toHaveLength(0);
+    expect(await as(ownerA, "update opportunities set stage = 'won' where org_id = $1 returning id", [A])).toHaveLength(1);
+    expect(await as(agentA, "update approvals set status = 'approved' where org_id = $1 returning id", [A])).toHaveLength(0);
+    expect(await as(ownerB, "select id from approvals")).toHaveLength(0);
+    await expect(as(ownerA, "insert into opportunity_activities(org_id, opportunity_id, kind, author_type, body) values ($1,'40000000-0000-4000-8000-00000000000a','ai','ai','fake AI note')", [A])).rejects.toThrow();
+  });
+
+  it("only billing managers can change tax settings", async () => {
+    await expect(as(agentA, "insert into tax_settings(org_id, enabled, rate) values ($1, true, 14)", [A])).rejects.toThrow();
+    expect(await as(ownerA, "insert into tax_settings(org_id, enabled, rate) values ($1, true, 14) returning rate", [A])).toHaveLength(1);
   });
 
   it("anonymous visitors have no direct table access", async () => {

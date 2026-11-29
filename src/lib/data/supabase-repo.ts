@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Repo } from "./repo";
-import type { ActivityEntry, AuditEntry, Conversation, CsSettings, Customer, Integration, IntegrationChannel, KnowledgeChunk, KnowledgeDocument, Member, Message, Organization } from "./types";
+import type { Approval, ApprovalStatus, EmployeeKind, HiredEmployee, Opportunity, OpportunityActivity, Plan, Quote, TaxSettings, ActivityEntry, AuditEntry, Conversation, CsSettings, Customer, Integration, IntegrationChannel, KnowledgeChunk, KnowledgeDocument, Member, Message, Organization } from "./types";
 import { lexicalScore, normalize, tokens } from "../cs/text";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -14,6 +14,23 @@ const conversation = (r: Row): Conversation => ({
 });
 const document = (r: Row): KnowledgeDocument => ({ id: r.id, orgId: r.org_id, title: r.title, mimeType: r.mime_type ?? "", status: r.status, approved: r.approved, sizeBytes: Number(r.size_bytes ?? 0), chunkCount: r.chunk_count ?? 0, error: r.error ?? null, createdAt: r.created_at });
 const integration = (r: Row): Integration => ({ orgId: r.org_id, channel: r.channel, status: r.status, externalId: r.external_id ?? null, config: r.config ?? {}, secret: r.secret ?? null, lastError: r.last_error ?? null, updatedAt: r.updated_at });
+const approval = (r: Row): Approval => ({ id: r.id, orgId: r.org_id, employee: r.employee, kind: r.kind, title: r.title, payload: r.payload ?? {}, status: r.status, result: r.result, decidedBy: r.decided_by, decidedAt: r.decided_at, createdAt: r.created_at });
+const opportunity = (r: Row): Opportunity => ({
+  id: r.id, orgId: r.org_id, customerId: r.customer_id, conversationId: r.conversation_id, title: r.title, value: Number(r.value), currency: r.currency, stage: r.stage,
+  source: r.source, ownerId: r.owner_id, score: r.score, scoreReason: r.score_reason, nextAction: r.next_action, nextActionAt: r.next_action_at,
+  lostReason: r.lost_reason, closedAt: r.closed_at, lastActivityAt: r.last_activity_at, createdAt: r.created_at, updatedAt: r.updated_at,
+});
+const quote = (r: Row): Quote => ({
+  id: r.id, orgId: r.org_id, opportunityId: r.opportunity_id, number: r.number, status: r.status, currency: r.currency, lines: r.lines ?? [],
+  taxLabel: r.tax_label, taxRate: r.tax_rate === null ? null : Number(r.tax_rate), subtotal: Number(r.subtotal), tax: Number(r.tax), total: Number(r.total),
+  validUntil: r.valid_until, notes: r.notes, createdBy: r.created_by, sentAt: r.sent_at, createdAt: r.created_at,
+});
+function oppRow(o: Partial<Opportunity>): Row {
+  const map: Record<string, string> = { conversationId: "conversation_id", title: "title", value: "value", source: "source", ownerId: "owner_id", score: "score", scoreReason: "score_reason", stage: "stage", nextAction: "next_action", nextActionAt: "next_action_at", lostReason: "lost_reason", closedAt: "closed_at", lastActivityAt: "last_activity_at" };
+  const row: Row = {};
+  for (const [k, col] of Object.entries(map)) if ((o as Row)[k] !== undefined) row[col] = (o as Row)[k];
+  return row;
+}
 const message = (r: Row): Message => ({ id: r.id, orgId: r.org_id, conversationId: r.conversation_id, sender: r.sender, authorId: r.author_id, body: r.body, sources: r.sources ?? [], createdAt: r.created_at });
 
 function check<T>(res: { data: T; error: { message: string } | null }, what: string): T {
@@ -200,7 +217,115 @@ export class SupabaseRepo implements Repo {
     return this.getCsSettings(orgId);
   }
 
-  async logActivity(orgId: string, e: Omit<ActivityEntry, "id" | "orgId" | "createdAt">) {
+  // ---------- AI employees and plan ----------
+  async getPlan(orgId: string): Promise<Plan> {
+    const d = check(await this.db.from("subscriptions").select("plan_id, plans(id, name, max_ai_employees)").eq("org_id", orgId).maybeSingle(), "loading plan");
+    const p = (d as Row | null)?.plans;
+    return p ? { id: p.id, name: p.name, maxAiEmployees: p.max_ai_employees } : { id: "starter", name: "Starter", maxAiEmployees: 1 };
+  }
+  async listEmployees(orgId: string): Promise<HiredEmployee[]> {
+    const d = check(await this.db.from("ai_employees").select("kind, enabled, display_name").eq("org_id", orgId), "loading AI employees");
+    return (d ?? []).map((r: Row) => ({ kind: r.kind, enabled: r.enabled, displayName: r.display_name }));
+  }
+  async setEmployee(orgId: string, kind: EmployeeKind, enabled: boolean, displayName: string) {
+    check(await this.db.from("ai_employees").upsert({ org_id: orgId, kind, enabled, display_name: displayName }, { onConflict: "org_id,kind" }), "saving AI employee");
+  }
+
+  // ---------- Approvals ----------
+  async createApproval(orgId: string, a: Pick<Approval, "employee" | "kind" | "title" | "payload">) {
+    return approval(check(await this.db.from("approvals").insert({ org_id: orgId, employee: a.employee, kind: a.kind, title: a.title, payload: a.payload }).select("*").single(), "creating approval")!);
+  }
+  async listApprovals(orgId: string, status?: ApprovalStatus) {
+    let q = this.db.from("approvals").select("*").eq("org_id", orgId).order("created_at", { ascending: false }).limit(200);
+    if (status) q = q.eq("status", status);
+    return (check(await q, "loading approvals") ?? []).map(approval);
+  }
+  async getApproval(orgId: string, id: string) {
+    const d = check(await this.db.from("approvals").select("*").eq("org_id", orgId).eq("id", id).maybeSingle(), "loading approval");
+    return d ? approval(d) : null;
+  }
+  async decideApproval(orgId: string, id: string, d: { status: "approved" | "rejected"; decidedBy: string; result: string | null; payload?: Record<string, unknown> }) {
+    const row: Row = { status: d.status, decided_by: d.decidedBy, decided_at: new Date().toISOString(), result: d.result };
+    if (d.payload) row.payload = d.payload;
+    // Only a pending approval can be decided, so two people can't both act on it.
+    const r = check(await this.db.from("approvals").update(row).eq("org_id", orgId).eq("id", id).eq("status", "pending").select("*").maybeSingle(), "saving decision");
+    if (!r) throw new Error("This approval was already decided");
+    return approval(r);
+  }
+
+  // ---------- Sales ----------
+  async listOpportunities(orgId: string) {
+    return (check(await this.db.from("opportunities").select("*").eq("org_id", orgId).order("updated_at", { ascending: false }).limit(500), "loading pipeline") ?? []).map(opportunity);
+  }
+  async getOpportunity(orgId: string, id: string) {
+    const d = check(await this.db.from("opportunities").select("*").eq("org_id", orgId).eq("id", id).maybeSingle(), "loading lead");
+    return d ? opportunity(d) : null;
+  }
+  async findOpenOpportunityForCustomer(orgId: string, customerId: string) {
+    const d = check(await this.db.from("opportunities").select("*").eq("org_id", orgId).eq("customer_id", customerId).not("stage", "in", "(won,lost)").limit(1).maybeSingle(), "loading lead");
+    return d ? opportunity(d) : null;
+  }
+  async createOpportunity(orgId: string, o: Pick<Opportunity, "customerId" | "title"> & Partial<Opportunity>) {
+    return opportunity(check(await this.db.from("opportunities").insert({ org_id: orgId, ...oppRow(o), customer_id: o.customerId }).select("*").single(), "creating lead")!);
+  }
+  async updateOpportunity(orgId: string, id: string, patch: Partial<Opportunity>) {
+    return opportunity(check(await this.db.from("opportunities").update(oppRow(patch)).eq("org_id", orgId).eq("id", id).select("*").single(), "updating lead")!);
+  }
+  async addOpportunityActivity(orgId: string, a: Omit<OpportunityActivity, "id" | "orgId" | "createdAt">) {
+    const d = check(await this.db.from("opportunity_activities").insert({ org_id: orgId, opportunity_id: a.opportunityId, kind: a.kind, author_type: a.authorType, author_id: a.authorId, body: a.body }).select("*").single(), "saving lead activity")!;
+    await this.db.from("opportunities").update({ last_activity_at: d.created_at }).eq("org_id", orgId).eq("id", a.opportunityId);
+    return { id: d.id, orgId, opportunityId: d.opportunity_id, kind: d.kind, authorType: d.author_type, authorId: d.author_id, body: d.body, createdAt: d.created_at };
+  }
+  async listOpportunityActivities(orgId: string, opportunityId: string) {
+    const d = check(await this.db.from("opportunity_activities").select("*").eq("org_id", orgId).eq("opportunity_id", opportunityId).order("created_at"), "loading lead history");
+    return (d ?? []).map((r: Row) => ({ id: r.id, orgId, opportunityId: r.opportunity_id, kind: r.kind, authorType: r.author_type, authorId: r.author_id, body: r.body, createdAt: r.created_at }));
+  }
+  async listQuotes(orgId: string, opportunityId?: string) {
+    let q = this.db.from("quotes").select("*").eq("org_id", orgId).order("created_at", { ascending: false });
+    if (opportunityId) q = q.eq("opportunity_id", opportunityId);
+    return (check(await q, "loading quotations") ?? []).map(quote);
+  }
+  async getQuote(orgId: string, id: string) {
+    const d = check(await this.db.from("quotes").select("*").eq("org_id", orgId).eq("id", id).maybeSingle(), "loading quotation");
+    return d ? quote(d) : null;
+  }
+  async createQuote(orgId: string, q: Omit<Quote, "id" | "orgId" | "number" | "createdAt" | "sentAt" | "status">) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { count } = await this.db.from("quotes").select("id", { count: "exact", head: true }).eq("org_id", orgId);
+      const number = `Q-${String((count ?? 0) + 1 + attempt).padStart(4, "0")}`;
+      const res = await this.db.from("quotes").insert({
+        org_id: orgId, opportunity_id: q.opportunityId, number, currency: q.currency, lines: q.lines, tax_label: q.taxLabel, tax_rate: q.taxRate,
+        subtotal: q.subtotal, tax: q.tax, total: q.total, valid_until: q.validUntil, notes: q.notes, created_by: q.createdBy,
+      }).select("*").single();
+      if (!res.error) return quote(res.data);
+      if (!/duplicate key/i.test(res.error.message)) throw new Error(`Database error while creating quotation: ${res.error.message}`);
+    }
+    throw new Error("Couldn't number the quotation, please try again");
+  }
+  async updateQuote(orgId: string, id: string, patch: Partial<Pick<Quote, "status" | "sentAt">>) {
+    const row: Row = {};
+    if (patch.status) row.status = patch.status;
+    if (patch.sentAt !== undefined) row.sent_at = patch.sentAt;
+    return quote(check(await this.db.from("quotes").update(row).eq("org_id", orgId).eq("id", id).select("*").single(), "updating quotation")!);
+  }
+  async getTaxSettings(orgId: string): Promise<TaxSettings> {
+    const d = check(await this.db.from("tax_settings").select("*").eq("org_id", orgId).maybeSingle(), "loading tax settings");
+    return d ? { orgId, enabled: d.enabled, label: d.label, rate: d.rate === null ? null : Number(d.rate) } : { orgId, enabled: false, label: "VAT", rate: null };
+  }
+  async saveTaxSettings(orgId: string, t: Omit<TaxSettings, "orgId">, userId: string) {
+    check(await this.db.from("tax_settings").upsert({ org_id: orgId, enabled: t.enabled, label: t.label, rate: t.rate, updated_by: userId, updated_at: new Date().toISOString() }, { onConflict: "org_id" }), "saving tax settings");
+    return this.getTaxSettings(orgId);
+  }
+  async getSalesTarget(orgId: string, month: string) {
+    const d = check(await this.db.from("sales_targets").select("amount").eq("org_id", orgId).eq("month", month).maybeSingle(), "loading target");
+    return d ? Number(d.amount) : null;
+  }
+  async setSalesTarget(orgId: string, month: string, amount: number) {
+    check(await this.db.from("sales_targets").upsert({ org_id: orgId, month, amount }, { onConflict: "org_id,month" }), "saving target");
+  }
+
+  async logActivity(
+orgId: string, e: Omit<ActivityEntry, "id" | "orgId" | "createdAt">) {
     check(await this.db.from("activity_logs").insert({ org_id: orgId, actor: e.actor, actor_type: e.actorType, action: e.action, target_type: e.targetType, target_id: e.targetId }), "writing activity log");
   }
   async listActivity(orgId: string, limit = 50) {
