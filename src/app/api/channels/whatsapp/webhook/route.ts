@@ -3,6 +3,7 @@ import { getProvider } from "@/lib/ai";
 import { getEnv } from "@/lib/env";
 import { verifySignature } from "@/lib/channels/whatsapp";
 import { processWhatsAppWebhook } from "@/lib/channels/webhook";
+import { captureLead } from "@/lib/sales/service";
 
 export const runtime = "nodejs";
 
@@ -26,6 +27,7 @@ export async function POST(req: Request) {
   let payload: unknown;
   try { payload = JSON.parse(raw); } catch { return new Response("Bad JSON", { status: 400 }); }
   // Answer Meta quickly; message failures are logged per message and never cause retries of the whole batch.
-  await processWhatsAppWebhook({ repo: getRepo(), provider: getProvider(), timeoutMs: getEnv().aiTimeoutMs }, payload);
+  const repo = getRepo();
+  await processWhatsAppWebhook({ repo, provider: getProvider(), timeoutMs: getEnv().aiTimeoutMs, onCustomerMessage: async (orgId, convId) => { await captureLead(repo, orgId, convId); } }, payload);
   return new Response("OK", { status: 200 });
 }

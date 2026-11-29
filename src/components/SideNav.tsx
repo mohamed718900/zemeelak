@@ -3,8 +3,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const ITEMS: [key: string, path: string, built: boolean][] = [
-  ["overview", "", true], ["employees", "employees", false], ["cs", "customer-service", true], ["inbox", "inbox", true], ["knowledge", "knowledge", true],
-  ["accounting", "accounting", false], ["sales", "sales", false], ["hr", "hr", false], ["receptionist", "receptionist", false],
+  ["overview", "", true], ["approvals", "approvals", true], ["employees", "employees", true], ["cs", "customer-service", true], ["inbox", "inbox", true], ["knowledge", "knowledge", true],
+  ["accounting", "accounting", false], ["sales", "sales", true], ["hr", "hr", false], ["receptionist", "receptionist", false],
   ["procurement", "procurement", false], ["inventory", "inventory", false], ["marketing", "marketing", false], ["tasks", "tasks", false],
   ["reports", "reports", false], ["integrations", "integrations", true], ["settings", "settings", false], ["billing", "billing", false],
 ];

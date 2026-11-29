@@ -1,5 +1,5 @@
 "use server";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getEnv } from "@/lib/env";
@@ -41,13 +41,15 @@ const signupSchema = z.object({
 });
 
 export async function signup(form: FormData) {
+  const h = await headers(); // read first: some hosts lose request context after other awaits
+  const origin = process.env.NEXT_PUBLIC_SITE_URL || `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
   const locale = loc(form.get("locale"));
   if (getEnv().mode !== "production") redirect(`/${locale}/signup`);
   const parsed = signupSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) redirect(`/${locale}/signup?error=${encodeURIComponent(parsed.error.issues[0].message)}`);
   const d = parsed.data;
   const sb = await supabaseServer();
-  const { data, error } = await sb.auth.signUp({ email: d.email, password: d.password, options: { data: { display_name: d.name, company: d.company, country: d.country, locale } } });
+  const { data, error } = await sb.auth.signUp({ email: d.email, password: d.password, options: { emailRedirectTo: `${origin}/auth/callback?locale=${locale}`, data: { display_name: d.name, company: d.company, country: d.country, locale } } });
   if (error || !data.user) redirect(`/${locale}/signup?error=${encodeURIComponent(error?.message ?? "Sign-up failed")}`);
   if (!data.session) redirect(`/${locale}/login?confirm=1`); // email confirmation required; workspace is created on first sign-in
   const { error: orgErr } = await sb.rpc("create_organization", { p_name: d.company, p_display_name: d.name, p_email: d.email, p_country: d.country, p_locale: locale });

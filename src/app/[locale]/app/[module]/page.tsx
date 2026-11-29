@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isLocale, t } from "@/lib/i18n";
 
-const PLANNED = ["employees", "accounting", "sales", "hr", "receptionist", "procurement", "inventory", "marketing", "tasks", "reports", "settings", "billing"];
+const PLANNED = ["accounting", "hr", "receptionist", "procurement", "inventory", "marketing", "tasks", "reports", "settings", "billing"];
 
 export default async function Planned({ params }: { params: Promise<{ locale: string; module: string }> }) {
   const { locale, module } = await params;

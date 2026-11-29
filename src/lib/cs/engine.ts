@@ -114,6 +114,14 @@ export interface EngineDeps {
   repo: Repo;
   provider: LLMProvider | null;
   timeoutMs?: number;
+  /** Runs after every customer message (for example to capture sales leads). Failures never affect the reply. */
+  onCustomerMessage?: (orgId: string, conversationId: string) => Promise<void>;
+}
+
+async function afterMessage(deps: EngineDeps, orgId: string, res: CustomerMessageResult) {
+  if (!deps.onCustomerMessage) return res;
+  try { await deps.onCustomerMessage(orgId, res.conversationId); } catch (err) { console.error("[engine] after-message hook failed", err); }
+  return res;
 }
 
 export async function handleCustomerMessage(deps: EngineDeps, raw: unknown): Promise<CustomerMessageResult> {
@@ -122,7 +130,7 @@ export async function handleCustomerMessage(deps: EngineDeps, raw: unknown): Pro
   if (!org) throw new NotFoundError("Unknown workspace");
   let customer = await deps.repo.findCustomerByToken(org.id, input.visitorToken);
   if (!customer) customer = await deps.repo.createCustomer(org.id, { visitorToken: input.visitorToken, name: input.name, email: input.email, phone: input.phone });
-  return respond(deps, org, customer, "web", input.text, input.locale);
+  return afterMessage(deps, org.id, await respond(deps, org, customer, "web", input.text, input.locale));
 }
 
 /** Entry point for messages from WhatsApp and other external channels. */
@@ -132,7 +140,7 @@ export async function handleChannelMessage(deps: EngineDeps, args: { org: Organi
   let customer = await repo.findCustomerByToken(args.org.id, args.customerKey);
   if (!customer) customer = await repo.createCustomer(args.org.id, { visitorToken: args.customerKey, name: args.name ?? null, phone: args.phone ?? null });
   else if (args.name && !customer.name) await repo.updateCustomer(args.org.id, customer.id, { name: args.name });
-  return respond(deps, args.org, customer, args.channel, text);
+  return afterMessage(deps, args.org.id, await respond(deps, args.org, customer, args.channel, text));
 }
 
 async function respond(deps: EngineDeps, org: Organization, customer: Customer, channel: Channel, text: string, locale?: "ar" | "en"): Promise<CustomerMessageResult> {

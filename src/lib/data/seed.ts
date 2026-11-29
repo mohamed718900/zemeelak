@@ -67,4 +67,32 @@ export function seedDemo(r: MemoryRepo) {
   k(DEMO.orgB, "doc-b-hours", "Clinic hours.pdf", "Smile Studio in New Cairo is open Saturday to Thursday 12pm to 10pm. Closed on Friday.");
 
   for (const d of r.documents) d.chunkCount = r.chunks.filter((c) => c.documentId === d.id).length;
+
+  // AI employees: both businesses have customer service; the coffee roaster also has the Sales Manager.
+  r.subscriptions[DEMO.orgA] = "professional";
+  r.subscriptions[DEMO.orgB] = "starter";
+  r.employees.push(
+    { orgId: DEMO.orgA, kind: "customer_service", enabled: true, displayName: "Noura" },
+    { orgId: DEMO.orgA, kind: "sales", enabled: true, displayName: "Sales Manager" },
+    { orgId: DEMO.orgB, kind: "customer_service", enabled: true, displayName: "Layla" },
+  );
+
+  // A few sample leads so the pipeline isn't empty in the demo.
+  const day = 86_400_000, iso = (daysAgo: number) => new Date(Date.now() - daysAgo * day).toISOString();
+  const lead = (id: string, name: string, phone: string | null, title: string, value: number, stage: "new" | "qualified" | "quote_sent" | "negotiation" | "won" | "lost", score: number, reason: string, daysAgo: number) => {
+    const cid = `10000000-0000-4000-8000-${id.padStart(12, "0")}`;
+    r.customers.push({ id: cid, orgId: DEMO.orgA, name, email: null, phone, visitorToken: `manual_demo_${id}` });
+    const oid = `20000000-0000-4000-8000-${id.padStart(12, "0")}`;
+    r.opportunities.push({
+      id: oid, orgId: DEMO.orgA, customerId: cid, conversationId: null, title, value, currency: "EGP", stage, source: "manual", ownerId: DEMO.ownerA,
+      score, scoreReason: reason, nextAction: stage === "won" || stage === "lost" ? null : "Follow up", nextActionAt: stage === "won" || stage === "lost" ? null : iso(1).slice(0, 10),
+      lostReason: stage === "lost" ? "Chose a cheaper supplier" : null, closedAt: stage === "won" || stage === "lost" ? iso(daysAgo) : null,
+      lastActivityAt: iso(daysAgo), createdAt: iso(daysAgo + 3), updatedAt: iso(daysAgo),
+    });
+    r.oppActivities.push({ id: `act-${id}`, orgId: DEMO.orgA, opportunityId: oid, kind: "system", authorType: "user", authorId: DEMO.ownerA, body: "Sample lead added for the demo.", createdAt: iso(daysAgo + 3) });
+  };
+  lead("1", "Zamalek Bites Cafe", "+201001112233", "Monthly espresso beans, 20kg", 38000, "qualified", 75, "Customer asked about wholesale or bulk, shared a phone number.", 1);
+  lead("2", "Nile Coworking", "+201224445566", "Office coffee subscription", 12000, "quote_sent", 60, "Customer asked about prices.", 9);
+  lead("3", "Heliopolis Bakery", null, "House blend for 2 branches", 52000, "negotiation", 80, "Added by a team member.", 2);
+  lead("4", "Maadi Gym", "+201557778899", "Cold brew for the juice bar", 9000, "won", 70, "Customer asked about prices.", 4);
 }
